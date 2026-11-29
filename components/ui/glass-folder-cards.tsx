@@ -79,6 +79,8 @@ export type GlassFolderProps = {
   seed?: number
   /** Your own picture for the back panel, instead of generated art. */
   image?: string
+  /** A featured photo on the front of a project folder. */
+  frontImage?: string
   /** The folder's contents. Read once; after that the folder owns the list. */
   files?: FolderFile[]
   /** `add` drops new files in, `more` opens a menu, `none` hides the key. */
@@ -534,6 +536,7 @@ export default function GlassFolder({
   art = "aurora",
   seed = 3,
   image,
+  frontImage,
   files: initialFiles = SAMPLE_FILES,
   action = "add",
   onAdd,
@@ -743,6 +746,7 @@ export default function GlassFolder({
             className={"gf-front" + (bump ? " gf-front--bump" : "")}
             style={{ clipPath: "path('" + FRONT_PATH + "')" }}
           >
+            {frontImage && <img className="gf-front-photo" src={frontImage} alt="" draggable={false}/>}
             <div className="gf-tint" aria-hidden="true" />
             <div className="gf-spec" aria-hidden="true" />
             <svg className="gf-rim gf-front-rim" viewBox={"0 0 " + W + " " + FRONT_H} aria-hidden="true">
@@ -760,7 +764,7 @@ export default function GlassFolder({
               type="button"
               className="gf-hit"
               aria-expanded={open}
-              aria-label={(open ? "Close " : "Open ") + label + ", " + count + (count === 1 ? " item" : " items")}
+              aria-label={label + (open ? ' 닫기' : ' 열기') + ', 작품 ' + count + '개'}
               onClick={() => {
                 setMenuOpen(false)
                 setOpen(!open)
@@ -1137,6 +1141,8 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   transition: transform .8s var(--gf-spring), translate 1s var(--gf-ease), opacity 1s var(--gf-ease);
 }
 .gf-front--bump { animation: gf-bump .7s var(--gf-ease) .38s both; }
+.gf-front-photo { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; }
+.gf-front-photo + .gf-tint { background:linear-gradient(180deg,transparent 30%,rgba(254,253,250,.87) 70%,#f8f7f4 100%); }
 @keyframes gf-bump {
   0% { scale: 1; }
   35% { scale: 1.018 .975; }

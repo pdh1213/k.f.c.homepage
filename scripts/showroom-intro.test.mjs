@@ -4,6 +4,25 @@ import React from 'react';
 import {renderToString} from 'react-dom/server';
 import {createServer} from 'vite';
 
+test('작품이 있는 폴더와 첫 유효한 사진을 먼저 보여 주고 빈 폴더는 열리지 않는다',async()=>{
+  const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
+  try{
+    const {ShowroomFolders}=await vite.ssrLoadModule('/src/Showroom.jsx');
+    const render=projects=>renderToString(React.createElement(ShowroomFolders,{projects,onOpen:()=>{}}));
+    const model={id:1,kind:'robot',name:'로봇'};
+    const html=render([model,{...model,id:2,imageUrl:'/robot.jpg'}]);
+    assert.ok(html.indexOf('로봇 프로젝트 폴더 열기')<html.indexOf('웹앱 폴더'));
+    assert.match(html,/class="gf-front-photo" src="\/robot\.jpg"/);
+    assert.match(html,/작품 2개/);
+    assert.match(html,/첫 작품을 준비 중이에요/);
+    assert.doesNotMatch(html,/웹앱 폴더 열기/);
+    const empty=render([]);
+    assert.equal((empty.match(/첫 작품을 준비 중이에요/g)||[]).length,2);
+    assert.doesNotMatch(empty,/<button/);
+    assert.match(render([{...model,kind:'webapp'}]),/웹앱 폴더 열기, 작품 1개/);
+  }finally{await vite.close()}
+});
+
 test('첫 쇼룸 화면이 실제 동아리 로고 리빌과 건너뛰기를 표시한다',async()=>{
   const vite=await createServer({server:{middlewareMode:true},appType:'custom'});
   try{

@@ -81,6 +81,33 @@
 .dashboard-notice{width:100%;border:0;background:transparent;text-align:left;color:inherit;font:inherit;cursor:pointer}
 .dashboard-notice:hover,.dashboard-notice:focus-visible{background:#af745516}
 .showroom-category .showroom-project-copy p{margin-bottom:0}
+.showroom-discovery{display:flex;flex-direction:column}
+.showroom-discovery>.showroom-section{width:100%;box-sizing:border-box}
+.showroom-discovery>.showroom-activity{order:-1}
+.showroom-folder-frame{width:100%;display:grid;place-items:center}
+.showroom-project-grid{align-items:start}
+.showroom-category{min-height:0;padding:14px 18px 18px}
+.showroom-category .showroom-project-copy{padding:10px 0 3px}
+.showroom-folder-empty{display:flex;align-items:center;gap:14px;padding:20px 22px;box-shadow:none;background:transparent;border-style:dashed}
+.showroom-folder-empty svg{width:23px;height:23px;flex:none;color:var(--muted,#736e67)}
+.showroom-folder-empty h3{font:inherit;font-weight:650;margin:0 0 3px;color:inherit}
+.showroom-folder-empty p{margin:0;font-size:.9rem;color:var(--muted,#736e67)}
+.showroom-nav-wrap .showroom-nav-scroll{--fade-left:0px;--fade-right:0px;overflow-y:hidden;scrollbar-width:none;padding:8px 6px;
+  mask-image:linear-gradient(to right,transparent,#000 var(--fade-left),#000 calc(100% - var(--fade-right)),transparent)}
+.showroom-nav-scroll::-webkit-scrollbar{display:none}
+.showroom-nav-scroll[data-more-left]{--fade-left:12px}
+.showroom-nav-scroll[data-more-right]{--fade-right:16px}
+@media(max-width:780px){
+  .showroom-discovery>.showroom-activity{order:0}
+  .showroom-hero{min-height:0;padding:clamp(32px,8vw,54px) clamp(20px,6vw,38px)}
+  .showroom-hero h1{font-size:clamp(1.75rem,9.25vw,3.25rem);line-height:1.14;max-width:100%;word-break:keep-all;margin:14px 0}
+  .showroom-hero p{margin:0;max-width:36em;word-break:keep-all}
+  .showroom-hero-actions{margin-top:20px}
+  .showroom-discovery>.showroom-section{padding-block:34px 40px}
+  .showroom-section-head{margin-bottom:20px}
+  .showroom-project-grid{gap:12px}
+  .showroom-nav-scroll.club-nav-scroll .nimbus-item{min-width:clamp(94px,27vw,112px);justify-content:center}
+}
 @media(max-width:480px){
   .topbar-account-name{display:none}
   .member-download{display:none}

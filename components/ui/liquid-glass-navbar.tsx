@@ -46,6 +46,8 @@ const I = (d: React.ReactNode) => (
   </svg>
 )
 export const NimbusIcons = {
+  trophy: I(<><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4M12 13v5m-4 2h8m-6-2h4"/></>),
+  download: I(<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>),
   home: I(<><path d="M3.5 11.2 12 4l8.5 7.2" /><path d="M6 9.6V20h12V9.6" /><path className="nv-door" d="M10 20v-5h4v5Z" /></>),
   globe: I(<><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.6 2.4 2.6 14.6 0 17M12 3.5c-2.6 2.4-2.6 14.6 0 17" /></>),
   plane: I(<path d="M21 12.2 3.6 5.4l2.7 6.8-2.7 6.4L21 12.2Zm-14.7 0H13" />),
@@ -459,6 +461,24 @@ export function LiquidNavbar({
   }, [loop])
 
   React.useLayoutEffect(() => { measure() }, [measure, items.length, compact])
+  React.useEffect(() => {
+    const nav = navRef.current
+    const rail = nav?.closest<HTMLElement>(".showroom-nav-scroll")
+    if (!nav || !rail) return
+    const updateEdges = () => {
+      rail.toggleAttribute("data-more-left", rail.scrollLeft > 2)
+      rail.toggleAttribute("data-more-right", rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 2)
+    }
+    const observer = new ResizeObserver(updateEdges)
+    observer.observe(nav)
+    observer.observe(rail)
+    rail.addEventListener("scroll", updateEdges, { passive: true })
+    updateEdges()
+    return () => {
+      observer.disconnect()
+      rail.removeEventListener("scroll", updateEdges)
+    }
+  }, [])
   const measureRef = React.useRef(measure)
   measureRef.current = measure
   React.useEffect(() => {
