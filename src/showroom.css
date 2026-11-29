@@ -106,7 +106,10 @@
   .showroom-discovery>.showroom-section{padding-block:34px 40px}
   .showroom-section-head{margin-bottom:20px}
   .showroom-project-grid{gap:12px}
-  .showroom-nav-scroll.club-nav-scroll .nimbus-item{min-width:clamp(94px,27vw,112px);justify-content:center}
+  .showroom-nav-scroll.club-nav-scroll .nimbus-item{justify-content:center}
+}
+@media(max-width:520px){
+  .showroom-nav-scroll.club-nav-scroll .nimbus-item{min-width:clamp(100px,32vw,150px)}
 }
 @media(max-width:480px){
   .topbar-account-name{display:none}
