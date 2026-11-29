@@ -34,6 +34,7 @@ test('데모 화면은 회원 API 없이 예시 화면만 렌더링한다',async
         assert.match(html,/desktop-liquid-nav/);
         assert.match(html,/Home/);
         assert.match(html,/Chats/);
+        assert.match(html,/Teams/);
         assert.doesNotMatch(html,/class="sidebar"/);
       }
       if(Component===demo.DemoChat)assert.match(html,/입력 중 표시 체험/);
@@ -49,5 +50,4 @@ test('데모 화면은 회원 API 없이 예시 화면만 렌더링한다',async
     assert.match(typing,/spinner_qFRN/);
   }finally{await vite.close()}
 });
-
 

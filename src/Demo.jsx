@@ -1,7 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 import GroupChat from '../components/ui/group-chat.tsx';
 import CalendarDatePicker from '../components/ui/calendar-date-picker.tsx';
-import LiquidNavbar,{NimbusIcons} from '../components/ui/liquid-glass-navbar.tsx';
+import LiquidNavbar from '../components/ui/liquid-glass-navbar.tsx';
+import {memberNavigation as menu} from './member-navigation.jsx';
 import DemoProjects from './DemoProjects.jsx';
 import DemoFreeform from './DemoFreeform.jsx';
 import './demo.css';
@@ -10,20 +11,6 @@ import AccountPanel,{AccountAvatar} from './AccountPanel.jsx';
 const fmtDate=(value,options={dateStyle:'medium',timeStyle:'short'})=>{try{return new Intl.DateTimeFormat('ko-KR',options).format(new Date(value))}catch{return value||''}};
 const localDateTime=value=>{const date=new Date(value),pad=n=>String(n).padStart(2,'0');return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`};
 
-const menu=[
-  {id:'home',label:'홈',icon:'⌂'},
-  {id:'announcements',label:'공지사항',icon:'▤'},
-  {id:'calendar',label:'동아리 일정',icon:'▦'},
-  {id:'surveys',label:'설문',icon:'☑'},
-  {id:'groups',label:'채팅',icon:'◉'},
-  {id:'projects',label:'My Projects',icon:'✳'},
-  {id:'freeform',label:'Freeform',icon:'◇'},
-  {id:'account',label:'My account',icon:'○'}
-];
-const liquidLabels={home:'Home',announcements:'Notices',calendar:'Calendar',surveys:'Surveys',groups:'Chats',projects:'My Projects',freeform:'Freeform',account:'My account'};
-const liquidIcons=[NimbusIcons.home,NimbusIcons.globe,NimbusIcons.drop,NimbusIcons.plane,NimbusIcons.user,NimbusIcons.home];
-const liquidEffects=['glow','spin','drop','plane','wave','glow'];
-const liquidItems=menu.map((item,index)=>({label:liquidLabels[item.id],icon:item.id==='account'?NimbusIcons.user:liquidIcons[index%liquidIcons.length],fx:liquidEffects[index%liquidEffects.length]}));
 const notices=[
   {id:'demo-notice-1',title:'[데모] 첫 로봇 프로젝트 안내',content:'이 공지는 데모 모드 전용 예시입니다. 실제 동아리 공지사항이나 회원 계정에는 표시되지 않습니다.\n\n프로젝트 아이디어를 나누고, 역할을 정한 뒤 작은 시제품부터 함께 만들어 보세요.',createdAt:new Date(Date.now()-86400000).toISOString()},
   {id:'demo-notice-2',title:'[데모] 팀 활동 준비물',content:'노트북, 아이디어 스케치, 만들고 싶은 로봇에 대한 호기심을 준비해 주세요. 이 내용은 체험용이며 실제 일정과 관계없습니다.',createdAt:new Date(Date.now()-172800000).toISOString()}
@@ -66,10 +53,10 @@ export default function DemoShell({go,blocked=false}){
   const notify=message=>{setNotice(message);window.clearTimeout(noticeTimer.current);noticeTimer.current=window.setTimeout(()=>setNotice(''),4000)};
   const navigate=id=>{setSection(id);setRoom(null);window.scrollTo(0,0)};
   return <div className="app-shell demo-shell" inert={blocked}>
-    <main className="main-area"><header className="topbar"><div><span className="crumb">K.F.C. / 데모</span><strong>{menu.find(item=>item.id===section)?.label}</strong></div><div className="topbar-right"><AccountAvatar src={profile.avatarData} name={profile.name}/><span className="demo-top-label">데모 모드</span><button className="topbar-logout" onClick={()=>go('/login')}>데모 종료</button></div></header>
-      <div className="desktop-liquid-nav"><LiquidNavbar items={liquidItems} active={Math.max(0,menu.findIndex(item=>item.id===section))} onChange={index=>navigate(menu[index].id)} tone="light" sound={false}/></div>
+    <main className="main-area"><header className="topbar"><div><span className="crumb">K.F.C. / 데모</span><strong>{menu.find(item=>item.id===section)?.title}</strong></div><div className="topbar-right"><AccountAvatar src={profile.avatarData} name={profile.name}/><span className="demo-top-label">데모 모드</span><button className="topbar-logout" onClick={()=>go('/login')}>데모 종료</button></div></header>
+      <div className="desktop-liquid-nav"><div className="club-nav-scroll"><LiquidNavbar items={menu} active={menu.findIndex(item=>item.id===section)} onChange={index=>navigate(menu[index].id)} ariaLabel="데모 메뉴" compact={false} sound={false}/></div></div>
       <div className="page-body"><div className="demo-banner" role="status"><b>데모 모드</b><span>모든 내용은 예시입니다. 실제 회원 정보나 채팅과 연결되지 않으며 입력한 내용은 저장되지 않습니다.</span></div>
-        {section==='account'?<AccountPanel profile={profile} demo saveUsername={saveDemoUsername} savePassword={saveDemoPassword} saveProfile={async details=>{setProfile(current=>({...current,...details}));return '데모 프로필을 저장했습니다.'}}/>:section==='home'?<DemoHome name={profile.name} navigate={navigate} openGroup={()=>{setSection('groups');setRoom('group')}}/>:section==='announcements'?<DemoNotices/>:section==='calendar'?<DemoCalendar/>:section==='surveys'?<DemoSurveys notify={notify}/>:section==='projects'?<DemoProjects notify={notify} openFreeform={()=>navigate('freeform')} openGroup={()=>navigate('groups')}/>:section==='freeform'?<DemoFreeform notify={notify}/>:room?<DemoRoom kind={room} onBack={()=>setRoom(null)} notify={notify}/>:<DemoGroups open={setRoom}/>}
+        {section==='account'?<AccountPanel profile={profile} demo saveUsername={saveDemoUsername} savePassword={saveDemoPassword} saveProfile={async details=>{setProfile(current=>({...current,...details}));return '데모 프로필을 저장했습니다.'}}/>:section==='home'?<DemoHome name={profile.name} navigate={navigate} openGroup={()=>{setSection('teams');setRoom('group')}}/>:section==='announcements'?<DemoNotices/>:section==='calendar'?<DemoCalendar/>:section==='surveys'?<DemoSurveys notify={notify}/>:section==='projects'?<DemoProjects notify={notify} openFreeform={()=>navigate('freeform')} openGroup={()=>{setSection('teams');setRoom('group')}}/>:section==='freeform'?<DemoFreeform notify={notify}/>:room?<DemoRoom kind={room} teamOnly={section==='teams'} onBack={()=>setRoom(null)} notify={notify}/>:section==='teams'?<DemoTeams open={()=>setRoom('group')}/>:<DemoGroups open={setRoom}/>}
       </div>
     </main>
     {notice&&<div className="toast" role="status"><span>i</span>{notice}</div>}
@@ -78,7 +65,7 @@ export default function DemoShell({go,blocked=false}){
 function DemoHome({name,navigate,openGroup}){
   return <div className="dashboard-content"><section className="welcome-card"><div><div className="eyebrow light">K.F.C. DEMO</div><h1>안녕하세요! <span>{name}</span>님!</h1><p>동아리 홈페이지의 기능을 예시 콘텐츠로 살펴보세요.</p></div><div className="welcome-badge"><div className="spark">✳</div><small>BUILD TOGETHER</small></div></section>
     <div className="content-grid"><section className="surface"><div className="section-heading"><div><div className="eyebrow">UPDATES</div><h2>최근 공지사항</h2></div><button className="text-button" onClick={()=>navigate('announcements')}>전체 보기 →</button></div>{notices.map(item=><article className="list-row" key={item.id}><span className="row-dot"/><div><b>{item.title}</b><small>{fmtDate(item.createdAt,{dateStyle:'long'})}</small></div></article>)}</section><section className="surface"><div className="section-heading"><div><div className="eyebrow">UP NEXT</div><h2>다가오는 일정</h2></div><button className="text-button" onClick={()=>navigate('calendar')}>달력 보기 →</button></div>{events.map(item=><article className="event-row" key={item.id}><div className="date-chip"><b>{new Date(item.startAt).getDate()}</b><small>{new Date(item.startAt).toLocaleDateString('ko-KR',{month:'short'})}</small></div><div><b>{item.title}</b><small>{fmtDate(item.startAt,{timeStyle:'short'})}</small></div></article>)}</section></div>
-    <section className="surface"><div className="section-heading"><div><div className="eyebrow">YOUR TEAMS</div><h2>내 그룹</h2></div></div><button className="group-card" onClick={openGroup}><span className="group-avatar"><img src="/kfc-logo.png" alt="K.F.C."/></span><span><b>{group.name}</b><small>예시 팀원 3명 · 데모 대화</small></span><span className="row-arrow">→</span></button></section>
+    <section className="surface"><div className="section-heading"><div><div className="eyebrow">YOUR TEAMS</div><h2>내 그룹</h2></div></div><button className="group-card" onClick={openGroup}><span className="group-avatar"><img src="/kfc-logo.png" alt="K.F.C."/></span><span><b>{group.name}</b><small>예시 팀원 3명 · 일정과 할 일</small></span><span className="row-arrow">→</span></button></section>
   </div>;
 }
 export function DemoNotices(){
@@ -108,15 +95,18 @@ export function DemoSurveys({notify}){
     <button className="button secondary">응답 체험하기</button>{submitted&&<p className="demo-result" role="status">체험 완료! 이 응답은 서버나 다른 회원에게 저장·전달되지 않았습니다.</p>}</article></form></section>;
 }
 export function DemoGroups({open}){
-  return <div className="demo-groups"><section className="surface"><div className="section-heading"><div><h1>채팅</h1></div></div><h2 className="conversation-heading">그룹 채팅</h2><button className="group-card" onClick={()=>open('group')}><span className="group-avatar"><img src="/kfc-logo.png" alt="K.F.C."/></span><span><b>{group.name}</b><small>{group.description}</small></span><span className="row-arrow">→</span></button><div className="conversation-divider"/><h2 className="conversation-heading">1:1 대화</h2><button className="group-card" onClick={()=>open('direct')}><span className="group-avatar"><img src="/kfc-logo.png" alt="K.F.C."/></span><span><b>{direct.name}</b><small>가상의 팀원과 대화 화면 체험</small></span><span className="row-arrow">→</span></button></section></div>;
+  return <div className="demo-groups"><section className="surface"><div className="section-heading"><div><h1>K.F.C. Chat 체험</h1><p className="muted">가상 팀원과 1:1 대화 및 그룹 채팅을 살펴보세요.</p></div></div><h2 className="conversation-heading">그룹 채팅</h2><button className="group-card" onClick={()=>open('group')}><span className="group-avatar"><img src="/kfc-logo.png" alt="K.F.C."/></span><span><b>{group.name}</b><small>{group.description}</small></span><span className="row-arrow">→</span></button><div className="conversation-divider"/><h2 className="conversation-heading">1:1 대화</h2><button className="group-card" onClick={()=>open('direct')}><span className="group-avatar"><img src="/kfc-logo.png" alt="K.F.C."/></span><span><b>{direct.name}</b><small>가상의 팀원과 대화 화면 체험</small></span><span className="row-arrow">→</span></button></section></div>;
 }
-export function DemoRoom({kind,onBack,notify}){
-  const [tab,setTab]=useState('chat'),[todos,setTodos]=useState([{id:1,title:'로봇 아이디어 스케치',done:true},{id:2,title:'센서 동작 알아보기',done:false}]),[todoTitle,setTodoTitle]=useState(''),[newEvent,setNewEvent]=useState(''),[eventStart,setEventStart]=useState(()=>localDateTime(upcoming(7))),[eventEnd,setEventEnd]=useState(()=>localDateTime(upcoming(7,16))),[extraEvents,setExtraEvents]=useState([]);
+function DemoTeams({open}){
+  return <section className="surface"><div className="section-heading"><div><h1>내 그룹</h1><p className="muted">팀 일정과 공동 할 일을 체험해 보세요.</p></div></div><button className="group-card" onClick={open}><span className="group-avatar"><img src="/kfc-logo.png" alt=""/></span><span><b>{group.name}</b><small>예시 팀원 3명</small></span><span className="row-arrow">→</span></button></section>;
+}
+export function DemoRoom({kind,onBack,notify,teamOnly=false}){
+  const [tab,setTab]=useState(teamOnly?'schedule':'chat'),[todos,setTodos]=useState([{id:1,title:'로봇 아이디어 스케치',done:true},{id:2,title:'센서 동작 알아보기',done:false}]),[todoTitle,setTodoTitle]=useState(''),[newEvent,setNewEvent]=useState(''),[eventStart,setEventStart]=useState(()=>localDateTime(upcoming(7))),[eventEnd,setEventEnd]=useState(()=>localDateTime(upcoming(7,16))),[extraEvents,setExtraEvents]=useState([]);
   const isDirect=kind==='direct',title=isDirect?direct.name:group.name;
   const addTodo=e=>{e.preventDefault();if(!todoTitle.trim())return;setTodos(v=>[...v,{id:Date.now(),title:todoTitle.trim(),done:false}]);setTodoTitle('');notify('데모 화면에서만 할 일이 추가되었습니다.')};
   const addEvent=e=>{e.preventDefault();if(!newEvent.trim()||!eventStart||!eventEnd)return;if(new Date(eventEnd)<=new Date(eventStart)){notify('종료 날짜는 시작 이후로 선택해 주세요.');return}setExtraEvents(v=>[...v,{id:Date.now(),title:newEvent.trim(),startAt:new Date(eventStart).toISOString(),endAt:new Date(eventEnd).toISOString(),description:'데모에서 추가한 일정'}]);setNewEvent('');notify('데모 화면에서만 일정이 추가되었습니다.')};
-  return <div className="room-layout"><div className="room-heading"><button className="text-button" onClick={onBack}>← {isDirect?'대화 목록':'그룹 목록'}</button><div className="room-title"><div className="group-avatar"><img src="/kfc-logo.png" alt="K.F.C."/></div><div><h1>{title}</h1><small>{isDirect?'가상의 팀원과 나누는 예시 대화':group.description}</small></div></div><span className="demo-room-label">데모 전용</span></div>
-    {!isDirect&&<div className="room-tabs">{[['chat','대화'],['schedule','그룹 일정'],['todos','공동 할 일'],['people','구성원']].map(([key,label])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key)}>{label}</button>)}</div>}
+  return <div className="room-layout"><div className="room-heading"><button className="text-button" onClick={onBack}>← {teamOnly?'그룹 목록':'대화 목록'}</button><div className="room-title"><div className="group-avatar"><img src="/kfc-logo.png" alt="K.F.C."/></div><div><h1>{title}</h1><small>{isDirect?'가상의 팀원과 나누는 예시 대화':group.description}</small></div></div><span className="demo-room-label">데모 전용</span></div>
+    {teamOnly&&<div className="room-tabs">{[['schedule','그룹 일정'],['todos','공동 할 일'],['people','구성원']].map(([key,label])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key)}>{label}</button>)}</div>}
     {tab==='chat'||isDirect?<DemoChat key={kind} kind={kind} notify={notify}/>:
       tab==='schedule'?<div className="room-panel"><section className="surface inset"><div className="section-heading"><div><div className="eyebrow">DEMO SCHEDULE</div><h2>그룹 일정</h2></div></div>{[events[0],...extraEvents].map(e=><article className="event-detail" key={e.id}><span className="event-bar"/><div><b>{e.title}</b><small>{fmtDate(e.startAt)} · {e.description}</small></div></article>)}<form className="demo-event-form" onSubmit={addEvent}><input required value={newEvent} onChange={e=>setNewEvent(e.target.value)} maxLength="100" placeholder="데모 일정 제목"/><div className="form-grid"><label>시작<CalendarDatePicker mode="datetime" required label="데모 일정 시작" value={eventStart} onChange={setEventStart}/></label><label>종료<CalendarDatePicker mode="datetime" required label="데모 일정 종료" value={eventEnd} onChange={setEventEnd}/></label></div><button className="button secondary">일정 체험</button></form><p className="small muted">입력한 일정은 새로고침하면 사라집니다.</p></section></div>:
       tab==='todos'?<div className="room-panel"><section className="surface inset"><div className="section-heading"><div><div className="eyebrow">DEMO TASKS</div><h2>공동 할 일</h2></div><span className="count-pill">{todos.filter(t=>!t.done).length}개 남음</span></div><form className="todo-add" onSubmit={addTodo}><input value={todoTitle} onChange={e=>setTodoTitle(e.target.value)} maxLength="120" placeholder="새 할 일 체험"/><button className="button primary">추가</button></form>{todos.map(t=><div className={'todo-row '+(t.done?'done':'')} key={t.id}><label><input type="checkbox" checked={t.done} onChange={()=>setTodos(v=>v.map(x=>x.id===t.id?{...x,done:!x.done}:x))}/><span>{t.title}</span></label><small>데모</small></div>)}<p className="small muted">변경 사항은 이 화면에서만 보이며 저장되지 않습니다.</p></section></div>:

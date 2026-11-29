@@ -21,6 +21,9 @@ html.dark .login-portal-scroll{background:#141414 url('/login-background.jpg') c
 html.dark .release-notes,html.dark .notice-popup,html.dark .calendar-date-picker,html.dark .calendar-picker-popover{background:#242424;color:#eee;border-color:#444}
 html.dark .site-version{background:#2d2d2d;color:#ddd}
 html.dark .loading-card,html.dark .download-state{background:#242424;color:#eee;border-color:#444}
+html.dark{--club-header:#1c1c1c;--club-header-border:#3b3b3b;--club-active:#343434;--club-scroll-thumb:#717171}
+html.dark .app-shell .topbar-logout,html.dark .admin-shell .topbar-logout{background:#292929;color:#eee;border-color:#4b4b4b}
+html.dark .app-shell .topbar-logout:hover,html.dark .admin-shell .topbar-logout:hover{background:#3a3a3a;color:#fff}
 #root:has(.showroom-portal-scroll) > .sun-moon-theme-toggle{display:none}
 .showroom-nav-wrap .showroom-nav-scroll{min-width:0;flex:1}
 .showroom-portal-scroll:has(.showroom-chatbot-panel) .showroom-nav-wrap>.sun-moon-theme-toggle.inline{visibility:hidden}

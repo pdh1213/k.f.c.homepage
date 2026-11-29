@@ -17,6 +17,7 @@ export type NimbusFx = "plane" | "drop" | "spin" | "glow" | "wave" | "pop" | "no
 export type LiquidNavItem = {
   label: string
   href?: string
+  external?: boolean
   icon?: React.ReactNode
   /** the little scene the icon plays when tapped */
   fx?: NimbusFx
@@ -34,6 +35,7 @@ export type LiquidNavbarProps = {
   /** soft synthesized "plip" on tap (no audio files) */
   sound?: boolean
   className?: string
+  ariaLabel?: string
   style?: React.CSSProperties
 }
 
@@ -48,6 +50,12 @@ export const NimbusIcons = {
   globe: I(<><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.6 2.4 2.6 14.6 0 17M12 3.5c-2.6 2.4-2.6 14.6 0 17" /></>),
   plane: I(<path d="M21 12.2 3.6 5.4l2.7 6.8-2.7 6.4L21 12.2Zm-14.7 0H13" />),
   drop: I(<path d="M12 3.5s6 6.4 6 10.6a6 6 0 0 1-12 0C6 9.9 12 3.5 12 3.5Z" />),
+  calendar: I(<><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3.5v5m8-5v5M4 11h16m-11 4h2m3 0h2"/></>),
+  checklist: I(<><rect x="5" y="4" width="14" height="16" rx="2"/><path d="m8 10 2 2 5-5m-7 9h7"/></>),
+  chat: I(<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-3.3A7.5 7.5 0 1 1 20 11.5Zm-11 .3h5"/>),
+  teams: I(<><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.2-3.2 2.2-5 5.5-5s5.3 1.8 5.5 5m2-14a3 3 0 0 1 0 6m-.5 3c2.5.2 4.4 1.9 4.5 5"/></>),
+  folder: I(<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/>),
+  board: I(<><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8m-8 4h5m-5 3h3"/></>),
   user: I(<><circle cx="12" cy="8.5" r="3.8" /><path d="M4.8 20c1.2-3.4 4-5 7.2-5s6 1.6 7.2 5" /></>),
 }
 
@@ -77,6 +85,7 @@ const NIMBUS_CSS = `
   background:radial-gradient(120% 140% at 30% 0%,rgba(255,255,255,.75),rgba(255,255,255,0) 55%),rgba(255,255,255,.38);
   box-shadow:inset 0 1px 1px rgba(255,255,255,.95),inset 0 -2px 6px rgba(83,91,98,.18),inset 0 0 0 1px rgba(255,255,255,.85),0 6px 16px -6px rgba(43,49,54,.28)}
 .nimbus-nav[data-gl="off"] .nimbus-drop{display:block}
+.nimbus-nav[data-tone="dark"] .nimbus-drop{background:rgba(255,255,255,.15);box-shadow:inset 0 0 0 1px rgba(255,255,255,.26),0 2px 7px #0005}
 .nimbus-item{position:relative;z-index:1;display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--n-fg-soft);
   font-family:inherit;font-weight:500;font-size:14px;line-height:1;letter-spacing:-.01em;text-decoration:none;cursor:pointer;transition:color .25s}
 .nimbus-item:hover,.nimbus-item[aria-current="page"]{color:var(--n-fg)}
@@ -229,10 +238,10 @@ export function LiquidNavbar({
   defaultActive = 0,
   active,
   onChange,
-  tone = "light",
+  tone,
   compact,
   sound = false,
-  className,
+  className, ariaLabel,
   style,
 }: LiquidNavbarProps) {
   const [inner, setInner] = React.useState(defaultActive)
@@ -247,7 +256,18 @@ export function LiquidNavbar({
   const [gl, setGl] = React.useState<"on" | "off">("on")
   const [refract, setRefract] = React.useState(false)
   const [fx, setFx] = React.useState({ i: -1, n: 0 })
-  const dark = tone === "dark" ? 1 : 0
+  const getSiteTone = () => typeof document !== "undefined" && document.documentElement.classList.contains("dark") ? "dark" : "light"
+  const [siteTone, setSiteTone] = React.useState(getSiteTone)
+  React.useEffect(() => {
+    if (tone) return
+    const update = () => setSiteTone(getSiteTone())
+    const observer = new MutationObserver(update)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
+    update()
+    return () => observer.disconnect()
+  }, [tone])
+  const resolvedTone = tone ?? siteTone
+  const dark = resolvedTone === "dark" ? 1 : 0
   const darkRef = React.useRef(dark)
   darkRef.current = dark
 
@@ -450,7 +470,19 @@ export function LiquidNavbar({
     if (navRef.current) ro.observe(navRef.current)
     return () => ro.disconnect()
   }, [])
-  React.useEffect(() => { loop() }, [tone, loop])
+  React.useEffect(() => { loop() }, [resolvedTone, loop])
+
+  React.useEffect(() => {
+    const item = itemRefs.current[current]
+    const rail = navRef.current?.closest(".club-nav-scroll")
+    if (!rail || !item || rail.scrollWidth <= rail.clientWidth) return
+    const bounds = rail.getBoundingClientRect()
+    const target = item.getBoundingClientRect()
+    const left = bounds.left + 6
+    const right = bounds.right - 6
+    if (target.left < left) rail.scrollLeft += target.left - left
+    else if (target.right > right) rail.scrollLeft += target.right - right
+  }, [current])
 
   /* ---- interaction ---- */
   const local = (clientX: number, clientY: number) => {
@@ -505,8 +537,8 @@ export function LiquidNavbar({
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return
     e.preventDefault()
-    const n = (current + (e.key === "ArrowRight" ? 1 : -1) + items.length) % items.length
-    select(n)
+    const focused = itemRefs.current.indexOf(e.target as HTMLElement)
+    const n = ((focused < 0 ? current : focused) + (e.key === "ArrowRight" ? 1 : -1) + items.length) % items.length
     itemRefs.current[n]?.focus()
   }
 
@@ -524,11 +556,11 @@ export function LiquidNavbar({
     <nav
       ref={navRef as any}
       className={["nimbus-nav", className].filter(Boolean).join(" ")}
-      data-tone={tone}
+      data-tone={resolvedTone}
       data-gl={gl}
       data-compact={compact === undefined ? undefined : String(compact)}
       data-refract={refract ? "on" : "off"}
-      aria-label="Main"
+      aria-label={ariaLabel ?? "주 메뉴"}
       onKeyDown={onKeyDown}
       onPointerMove={onMove}
       onPointerLeave={() => { st.current.mouse.on = false; loop() }}
@@ -566,7 +598,7 @@ export function LiquidNavbar({
           </>
         )
         return it.href ? (
-          <a key={it.label + i} {...(props as any)} href={it.href} aria-label={it.label}>{content}</a>
+          <a key={it.label + i} {...(props as any)} href={it.href} target={it.external ? "_blank" : undefined} rel={it.external ? "noopener noreferrer" : undefined} aria-label={it.label}>{content}</a>
         ) : (
           <button key={it.label + i} {...(props as any)} type="button" aria-label={it.label}>{content}</button>
         )

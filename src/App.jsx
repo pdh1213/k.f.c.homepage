@@ -2,7 +2,8 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {api,apiUrl,supabase,fmtDate,localInput,logoutCurrentSession,hasSupabaseConfig} from './api.js';
 import {AdminShell,AccessDenied,Toast} from './Admin.jsx';
 import '../components/ui/auth-portal.css';
-import {ChatLink,openClubChat} from './ChatLink.jsx';
+import {ChatLink,clubChatUrl} from './ChatLink.jsx';
+import {memberNavigation,officerNavigation} from './member-navigation.jsx';
 import CalendarDatePicker from '../components/ui/calendar-date-picker.tsx';
 import {isDesktop} from './desktop.js';
 import LoginWelcome from '../components/ui/login-welcome.jsx';
@@ -13,27 +14,17 @@ import MyProjects from './MyProjects.jsx';
 import MyAccount,{useAccountAvatars} from './MyAccount.jsx';
 import {AccountAvatar} from './AccountPanel.jsx';
 import Freeform from './Freeform.jsx';
-import LiquidNavbar,{NimbusIcons} from '../components/ui/liquid-glass-navbar.tsx';
+import LiquidNavbar from '../components/ui/liquid-glass-navbar.tsx';
 import LoadingIndicator from '../components/ui/loading-indicator.jsx';
 
-const menu=[
-  {path:'/dashboard',label:'홈',icon:'⌂'},
-  {path:'/announcements',label:'공지사항',icon:'▤'},
-  {path:'/calendar',label:'동아리 일정',icon:'▦'},
-  {path:'/surveys',label:'설문',icon:'☑'},
-  {path:'/chat',label:'K.F.C. Chat',icon:'◉'},
-  {path:'/groups',label:'내 그룹',icon:'◇'},
-  {path:'/my-projects',label:'My Projects',icon:'✳'},
-  {path:'/freeform',label:'Freeform',icon:'◇'},
-  {path:'/account',label:'My account',icon:'○'},
-];
-const officerMenu={path:'/officers',label:'임원 공간',icon:'✦'};
-const liquidMemberLabels={'/dashboard':'Home','/announcements':'Notices','/calendar':'Calendar','/surveys':'Surveys','/chat':'Chats','/groups':'Teams','/my-projects':'My Projects','/freeform':'Freeform','/account':'My account','/officers':'Officers'};
+const menu=memberNavigation,officerMenu=officerNavigation;
 const statusText={pending:'승인 대기',approved:'승인 완료',rejected:'반려'};
 
 export default function App(){
   const [user,setUser]=useState(undefined),[path,setPath]=useState(location.pathname),[toast,setToast]=useState('');
   const [showWelcome,setShowWelcome]=useState(false),[showLoginPopups,setShowLoginPopups]=useState(false);
+  const [sessionError,setSessionError]=useState('');
+  const loggingOut=useRef(false);
   const [demoStatus,setDemoStatus]=useState({enabled:false,checked:false});
   const toastTimer=useRef(0);
   const notify=message=>{
@@ -50,20 +41,32 @@ export default function App(){
   useEffect(()=>{const onPop=()=>setPath(location.pathname);window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop);},[]);
   const userRequestRef=useRef(0);
   const onAccountUpdate=updated=>{userRequestRef.current++;setUser(updated)};
-  const refreshUser=async()=>{const requestId=++userRequestRef.current;try{const r=await api('/api/auth/me');if(userRequestRef.current===requestId)setUser(r.user);}catch{if(userRequestRef.current===requestId)setUser(null);}};
+  const refreshUser=async()=>{
+    if(loggingOut.current)return;
+    const requestId=++userRequestRef.current;
+    try{
+      const result=await api('/api/auth/me');
+      if(userRequestRef.current===requestId){setUser(result.user);setSessionError('');}
+    }catch(error){
+      if(userRequestRef.current!==requestId)return;
+      if(error.status===401){setUser(null);setSessionError('');}
+      else setSessionError(error.message||'연결을 확인할 수 없습니다.');
+    }
+  };
   useEffect(()=>{if(!user||user.role==='admin')return;const sync=()=>{if(document.visibilityState==='visible')refreshUser()};const timer=setInterval(sync,15000);window.addEventListener('focus',sync);document.addEventListener('visibilitychange',sync);return()=>{clearInterval(timer);window.removeEventListener('focus',sync);document.removeEventListener('visibilitychange',sync)}},[!!user,user?.role]);
   useEffect(()=>{if(!user||user.role==='admin')return;let channel=supabase.channel('kfc-executive',{config:{private:true}}).on('broadcast',{event:'sync'},()=>refreshUser()).subscribe();return()=>{supabase.removeChannel(channel)}},[!!user,user?.role]);
   useEffect(()=>{if(hasSupabaseConfig)refreshUser();else setUser(null);},[]);
   useEffect(()=>{if(user!==null||!hasSupabaseConfig)return;let active=true,requestId=0;const check=async()=>{const current=++requestId;try{const r=await api('/api/demo-status',{cache:'no-store'});if(active&&current===requestId)setDemoStatus({enabled:!!r.demoEnabled,checked:true});}catch{if(active&&current===requestId)setDemoStatus({enabled:false,checked:true});}};check();const timer=window.setInterval(check,5000);const focus=()=>{if(document.visibilityState==='visible')check();};window.addEventListener('focus',focus);window.addEventListener('visibilitychange',focus);return()=>{active=false;window.clearInterval(timer);window.removeEventListener('focus',focus);window.removeEventListener('visibilitychange',focus);};},[user===null]);
-  const logout=async()=>{userRequestRef.current++;try{await logoutCurrentSession();}catch{}finally{setShowWelcome(false);setShowLoginPopups(false);setUser(null);go('/');notify('로그아웃했습니다.');}};
+  const logout=async()=>{loggingOut.current=true;userRequestRef.current++;try{await logoutCurrentSession();}catch{}finally{loggingOut.current=false;setSessionError('');setShowWelcome(false);setShowLoginPopups(false);setUser(null);go('/');notify('로그아웃했습니다.');}};
   useEffect(()=>{
     if(!user||user.mustChangePassword||['/','/showroom','/download','/admin'].includes(path))return;
     if(user.role==='admin')go('/admin',{replace:true});
     else if(!menu.some(item=>item.path===path)&&path!=='/officers')go('/dashboard',{replace:true});
   },[user?.role,user?.mustChangePassword,path]);
   if(path==='/'||path==='/showroom')return <Showroom go={go} user={user&&user!==undefined?user:null}/>;
-  if(path==='/download')return <DownloadPage go={go} notify={notify}/>;
+  if(path==='/download')return <DownloadPage go={go}/>;
   if(!hasSupabaseConfig)return <div className="boot"><span className="brand-image small"><img src="/kfc-logo.png" alt="K.F.C."/></span><span>서비스 연결 설정이 없어 로그인할 수 없습니다. 잠시 후 다시 시도해 주세요.</span></div>;
+  if(user===undefined&&sessionError)return <div className="center-page"><section className="surface access-card"><h1>연결 상태를 확인해 주세요</h1><p role="alert">{sessionError}</p><button className="button primary" onClick={()=>{setSessionError('');refreshUser();}}>다시 시도</button></section></div>;
   if(user===undefined)return <div className="boot"><span className="brand-image small"><img src="/kfc-logo.png" alt="K.F.C."/></span><LoadingIndicator text="연결을 확인하고 있어요…"/></div>;
   const welcome=showWelcome?<LoginWelcome onComplete={()=>setShowWelcome(false)}/>:null;
   if(!user&&path==='/demo')return !demoStatus.checked?<div className="boot"><LoadingIndicator text="데모 모드를 확인하고 있어요…"/></div>:demoStatus.enabled?<><DemoShell go={go} blocked={showWelcome}/>{welcome}</>:<div className="center-page"><section className="surface access-card"><h1>데모 모드가 종료되었습니다</h1><p className="muted">지금은 데모 화면을 이용할 수 없습니다.</p><button className="button primary" onClick={()=>go('/login')}>로그인 화면으로</button></section></div>;
@@ -142,19 +145,24 @@ function PasswordScreen({user,done,logout,notify}){
   </div></div>;
 }
 
-function DownloadPage({go,notify}){
-  const [status,setStatus]=useState(null);
-  useEffect(()=>{if(!isDesktop)api('/api/download-status').then(setStatus).catch(()=>setStatus({available:false}));},[]);
+function DownloadPage({go}){
+  const [status,setStatus]=useState(null),[failed,setFailed]=useState(false),[attempt,setAttempt]=useState(0);
+  useEffect(()=>{
+    if(isDesktop)return;
+    const controller=new AbortController();
+    api('/api/download-status',{signal:controller.signal}).then(setStatus).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+    return()=>controller.abort();
+  },[attempt]);
   if(isDesktop)return <div className="center-page"><section className="password-card"><h1>Windows 앱을 사용 중입니다</h1><p>이 앱에서는 설치 파일을 다시 내려받을 필요가 없습니다.</p><p>{window.kfcDesktop?.autoUpdate?'앱 메뉴의 K.F.C. → 업데이트 확인에서 새 버전을 확인할 수 있습니다.':'이전 설치본은 자동 업데이트를 지원하지 않습니다. 브라우저에서 홈페이지를 열어 새 설치 파일을 한 번 실행하면 이후 업데이트를 자동으로 받을 수 있습니다.'}</p><button className="button primary" onClick={()=>go('/')}>홈으로 돌아가기</button></section></div>;
   return <div className="download-page">
     <header className="public-header"><button className="brand-link" onClick={()=>go('/')}><span className="brand-image small"><img src="/kfc-logo.png" alt="K.F.C."/></span>K.F.C.</button><span className="eyebrow">WINDOWS APP</span></header>
     <main className="download-content"><div className="download-icon">▣</div><div className="eyebrow">K.F.C. DESKTOP</div><h1>Windows에서도<br/>함께 만들어요.</h1>
       <p className="muted">홈페이지와 같은 계정으로 공지사항과 일정을 이용할 수 있습니다.</p>
-      {status===null?<div className="download-state"><LoadingIndicator text="Windows 앱 파일 확인 중…"/></div>:status.installerAvailable?
+      {failed?<div className="notice-box" role="alert">설치 파일 상태를 확인하지 못했습니다. <button className="text-button" onClick={()=>{setFailed(false);setAttempt(value=>value+1);}}>다시 시도</button></div>:status===null?<div className="download-state"><LoadingIndicator text="Windows 앱 파일 확인 중…"/></div>:status.installerAvailable?
         <a className="button primary download-button" href={status.installerUrl}>Windows 설치 파일 다운로드 <span>↓</span></a>:status.portableAvailable?
         <><a className="button primary download-button" href={status.portableUrl}>Windows 앱 다운로드 (.zip) <span>↓</span></a><p className="small muted">압축을 푼 뒤 폴더의 K.F.C. 로봇동아리.exe를 실행해 주세요.</p></>:
         <div className="notice-box">Windows 앱 파일이 아직 게시되지 않았습니다. 관리자가 빌드 파일을 배포하면 이곳에서 다운로드할 수 있습니다.</div>}
-      <div className="download-steps"><div><b>01</b><span>{status?.portableAvailable&&!status?.installerAvailable?'압축 파일 풀기':'설치 파일 실행'}</span></div><div><b>02</b><span>서버 주소 입력</span></div><div><b>03</b><span>회원 계정으로 로그인</span></div></div>
+      <div className="download-steps"><div><b>01</b><span>{status?.portableAvailable&&!status?.installerAvailable?'압축 파일 풀기':'설치 파일 실행'}</span></div><div><b>02</b><span>앱 열기</span></div><div><b>03</b><span>회원 계정으로 로그인</span></div></div>
       <button className="text-button" onClick={()=>go('/')}>← 쇼룸으로 돌아가기</button>
       {status?.message&&<p className="small muted">{status.message}</p>}
     </main>
@@ -165,18 +173,23 @@ function MemberShell({user,onAccountUpdate,path,go,logout,notify,toast,blocked,p
   const section=menu.find(item=>item.path===path)?.path||(path==='/officers'&&user.isOfficer?'/officers':'/dashboard');
   const [announcements,setAnnouncements]=useState([]),[events,setEvents]=useState([]),[polls,setPolls]=useState([]),[groups,setGroups]=useState([]);
   const [loading,setLoading]=useState(true),[selectedGroup,setSelectedGroup]=useState(null),[boardToOpen,setBoardToOpen]=useState(null);
+  const [feedError,setFeedError]=useState('');
+  const feedPending=useRef(false);
   const [popupItems,setPopupItems]=useState([]),[popupIndex,setPopupIndex]=useState(0),[linkedTarget,setLinkedTarget]=useState(null);
   useEffect(()=>{if(!popupSession)return;let active=true;api('/api/notice-popups').then(r=>{if(active){setPopupItems(r.popups||[]);setPopupIndex(0);if(!r.popups?.length)onPopupsDone()}}).catch(e=>{if(active){notify(e.message);onPopupsDone()}});return()=>{active=false}},[popupSession]);
   const load=async({quiet=false}={})=>{
+    if(feedPending.current)return;
+    feedPending.current=true;
     if(!quiet)setLoading(true);
     const results=await Promise.allSettled([api('/api/announcements'),api('/api/events'),api('/api/polls'),api('/api/groups')]);
+    feedPending.current=false;
     const [a,e,p,g]=results;
     if(a.status==='fulfilled')setAnnouncements(a.value.announcements||[]);
     if(e.status==='fulfilled')setEvents(e.value.events||[]);
     if(p.status==='fulfilled')setPolls(p.value.polls||[]);
     if(g.status==='fulfilled')setGroups(g.value.groups||[]);
-    const failed=results.find(x=>x.status==='rejected');if(failed&&!quiet)notify(failed.reason?.message||'일부 정보를 불러오지 못했습니다.');
-    if(!quiet)setLoading(false);
+    if(!quiet||results.every(item=>item.status==='fulfilled'))setFeedError(results.some(item=>item.status==='rejected')?'일부 정보를 불러오지 못했습니다.':'');
+    setLoading(false);
   };
   useEffect(()=>{load();const refresh=()=>{if(document.visibilityState==='visible')load({quiet:true});};const timer=window.setInterval(refresh,12000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};},[]);
   const navItems=user.isOfficer?[...menu,officerMenu]:menu;
@@ -187,7 +200,6 @@ function MemberShell({user,onAccountUpdate,path,go,logout,notify,toast,blocked,p
     return()=>window.removeEventListener('popstate',reset);
   },[]);
   const navigate=(next,target=null)=>{
-    if(next==='/chat'){openClubChat();return;}
     setLinkedTarget(target);
     setSelectedGroup(null);
     if(next!=='/freeform')setBoardToOpen(null);
@@ -206,9 +218,10 @@ function MemberShell({user,onAccountUpdate,path,go,logout,notify,toast,blocked,p
   };
   const openProjectBoard=id=>{setBoardToOpen(id);navigate('/freeform')};
   return <div className="app-shell" inert={blocked}>
-    <main className="main-area"><header className="topbar"><div><span className="crumb">K.F.C. / {navItems.find(m=>m.path===section)?.label||'홈'}</span><strong>회원 공간</strong></div><div className="topbar-right"><AccountAvatar src={user.avatarData} name={user.name}/>{!isDesktop&&<button className="text-button member-download" onClick={()=>go('/download')}>Windows 앱</button>}<button className="topbar-logout" onClick={logout}>로그아웃</button></div></header>
-      <div className="desktop-liquid-nav"><LiquidNavbar items={navItems.map((m,i)=>({label:liquidMemberLabels[m.path],icon:m.path==='/account'?NimbusIcons.user:[NimbusIcons.home,NimbusIcons.globe,NimbusIcons.drop,NimbusIcons.plane,NimbusIcons.user][i%5],fx:['glow','spin','drop','plane','wave'][i%5]}))} active={Math.max(0,navItems.findIndex(m=>m.path===section))} onChange={index=>navigate(navItems[index].path)} tone="light" sound={false}/></div>
+    <main className="main-area"><header className="topbar"><div><span className="crumb">K.F.C. / {navItems.find(m=>m.path===section)?.title||'홈'}</span><strong>회원 공간</strong></div><div className="topbar-right"><AccountAvatar src={user.avatarData} name={user.name}/>{!isDesktop&&<button className="text-button member-download" onClick={()=>go('/download')}>Windows 앱</button>}<button className="topbar-logout" onClick={logout}>로그아웃</button></div></header>
+      <div className="desktop-liquid-nav"><div className="club-nav-scroll"><LiquidNavbar items={navItems.map(item=>item.id==='chat'?{...item,href:clubChatUrl,external:true}:item)} active={navItems.findIndex(item=>item.path===section)} onChange={(index,item)=>{if(!item.external)navigate(navItems[index].path)}} ariaLabel="회원 메뉴" compact={false} sound={false}/></div></div>
       <div className="page-body">
+        {feedError&&<div className="surface request-error" role="alert"><span>{feedError}</span><button className="button secondary" type="button" onClick={()=>load()}>다시 시도</button></div>}
         {section==='/chat'?<section className="surface"><h1>K.F.C. Chat</h1><p className="muted">동아리 계정으로 1:1 대화와 그룹 채팅을 이용하세요.</p><ChatLink/></section>:section==='/account'?<MyAccount user={user} onUpdate={onAccountUpdate}/>:loading?<div className="loading-card"><LoadingIndicator text="회원 정보를 불러오고 있어요…"/></div>:section==='/officers'?<OfficerHub notify={notify}/> :selectedGroup?
           <GroupRoom key={selectedGroup.id} group={selectedGroup} user={user} onBack={()=>setSelectedGroup(null)} notify={notify}/>:
           section==='/dashboard'?<Dashboard user={user} announcements={announcements} events={events} groups={groups} open={navigate} groupOpen={groupOpen}/>:

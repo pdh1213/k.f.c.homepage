@@ -96,9 +96,9 @@ export function AdminShell({user,onAccountUpdate,logout,notify,toast,blocked}){
     setTab(key);
   };
   return <div className="admin-shell" inert={blocked}>
-    <main className="main-area"><header className="topbar"><div><span className="crumb">K.F.C. / 관리자</span><strong>{tabs.find(t=>t[0]===tab)?.[1]}</strong></div><div className="topbar-right"><AccountAvatar src={user.avatarData} name={user.name}/><span>{user.name}</span><button className="topbar-logout" onClick={logout}>로그아웃</button></div></header>
+    <main className="main-area"><header className="topbar"><div><span className="crumb">K.F.C. / 관리자</span><strong>{tabs.find(t=>t[0]===tab)?.[1]}</strong></div><div className="topbar-right"><AccountAvatar src={user.avatarData} name={user.name}/><span className="topbar-account-name">{user.name}</span><button className="topbar-logout" onClick={logout}>로그아웃</button></div></header>
       <div className="desktop-liquid-nav grouped-admin-nav">
-        <LiquidNavbar items={adminAreas} active={activeArea} onChange={index=>{if(index!==activeArea)select(adminAreas[index].tabs[0])}} tone="light" sound={false}/>
+        <div className="club-nav-scroll"><LiquidNavbar items={adminAreas} active={activeArea} onChange={index=>{if(index!==activeArea)select(adminAreas[index].tabs[0])}} ariaLabel="관리자 메뉴" compact={false} sound={false}/></div>
         {areaTabs.length>1&&<nav className="admin-section-links" aria-label={adminAreas[activeArea].label}>
           {areaTabs.map(key=><button key={key} type="button" aria-current={tab===key?'page':undefined} onClick={()=>select(key)}>{tabs.find(item=>item[0]===key)[1]}</button>)}
         </nav>}
