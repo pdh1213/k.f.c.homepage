@@ -10,12 +10,27 @@ const POLICIES = [
   ['filesRestricted', 'files_restricted', 'filesApplied', '파일 반출 제한', 'USB 파일 전송, 외장 저장소, 블루투스 공유, 화면 캡처를 제한합니다.'],
   ['disableCamera', 'disable_camera', 'camera_applied', '카메라 제한', '동아리 기기의 카메라 앱 사용을 제한합니다.'],
 ];
+const CONTROL_GROUPS = [
+  ['파일 전송과 화면', [
+    ['usbFilesBlocked', 'usb_files_blocked', 'USB 파일 전송'], ['externalMediaBlocked', 'external_media_blocked', '외장 저장소'],
+    ['bluetoothSharingBlocked', 'bluetooth_sharing_blocked', '블루투스 파일 공유'], ['screenCaptureBlocked', 'screen_capture_blocked', '화면 캡처'],
+  ]],
+  ['앱과 시스템', [
+    ['unknownAppsBlocked', 'unknown_apps_blocked', '알 수 없는 출처의 앱 설치'], ['uninstallBlocked', 'uninstall_blocked', '설치된 앱 삭제'],
+    ['newUsersBlocked', 'new_users_blocked', 'Android 계정 사용자 추가'], ['factoryResetBlocked', 'factory_reset_blocked', '설정에서 공장 초기화'],
+    ['volumeLocked', 'volume_locked', '볼륨 변경'],
+  ]],
+  ['네트워크', [
+    ['hotspotBlocked', 'hotspot_blocked', '핫스팟 및 테더링 설정'], ['vpnLocked', 'vpn_locked', 'VPN 설정 변경'],
+  ]],
+];
+const UPDATE_STATE = { current: '최신 버전', installing: '설치 중', retry: '다음 확인에서 재시도', approval: 'Android 설치 승인 필요' };
 const CHARGE = { charging: '충전 중', full: '충전 완료', plugged: '전원 연결', battery: '배터리 사용 중' };
 const HEALTH = { good: '정상', overheat: '과열', dead: '배터리 이상', overvoltage: '과전압', failure: '상태 확인 필요', cold: '저온' };
 
 function connectivity(device, now) {
   if (!device.paired_at) return '대기';
-  return device.last_seen && now - Date.parse(device.last_seen) < 25 * 60_000 ? '온라인' : '오프라인';
+  return device.last_seen && now - Date.parse(device.last_seen) < (device.agent_version >= 3 ? 2 : 25) * 60_000 ? '온라인' : '오프라인';
 }
 
 function Badge({ state, children }) {
@@ -82,6 +97,7 @@ export default function DeviceAdmin({ data, refresh, notify }) {
   const pendingLock = Boolean(device?.lock_requested_at && !device.lock_applied_at
     && now - Date.parse(device.lock_requested_at) < 30 * 60_000);
   const lockReady = device?.owner && advanced && telemetry?.secureScreen && telemetry?.lockPermission;
+  const detailed = device?.agent_version >= 3;
 
   async function submit(path, method, body, done) {
     setBusy(true);
@@ -196,6 +212,12 @@ export default function DeviceAdmin({ data, refresh, notify }) {
           </dl>
           {!advanced && <p className="mdm-notice">이 기기는 새 기기 관리 앱 설치 뒤 배터리 정보와 확장 정책을 지원합니다.</p>}
           {advanced && <SetupChecklist device={device} />}
+          <dl className="mdm-telemetry">
+            <div><dt>Android 및 보안 패치</dt><dd>{telemetry?.androidRelease || '—'}</dd><small>{telemetry?.securityPatch || '정보 미수신'}</small></div>
+            <div><dt>남은 내부 저장 공간</dt><dd>{telemetry?.storageFreeMb != null ? telemetry.storageFreeMb.toLocaleString('ko-KR') + ' MB' : '—'}</dd></div>
+            <div><dt>기본 잠금화면 연동</dt><dd>{telemetry?.nativeLock ? '완료' : detailed ? '폰에서 설정 대기' : '앱 업데이트 필요'}</dd></div>
+            <div><dt>기기 관리 앱</dt><dd>{telemetry?.versionName || '—'}</dd><small>{UPDATE_STATE[telemetry?.updateStatus] || '상태 미수신'}</small></div>
+          </dl>
           <div className="mdm-policy-head"><h3>기기 정책</h3><small>기기가 동기화할 때 적용</small></div>
           <div className="mdm-policies">
             {POLICIES.map(([key, column, reported, title, description]) => {
@@ -213,6 +235,43 @@ export default function DeviceAdmin({ data, refresh, notify }) {
               </div>;
             })}
           </div>
+          {detailed && <div className="mdm-policies">
+            {CONTROL_GROUPS.map(([group, controls]) => <section key={group}>
+              <div className="mdm-policy-head"><h3>{group}</h3></div>
+              {controls.map(([key, column, title]) => {
+                const inherited = device.files_restricted && CONTROL_GROUPS[0][1].some(([fileKey]) => fileKey === key);
+                const actual = telemetry?.applied?.[key];
+                const desired = Boolean(device[column]);
+                const status = inherited ? '파일 반출 정책으로 제한' : actual == null || actual !== desired ? '동기화 대기' : actual ? '차단됨' : '허용';
+                return <div className="mdm-policy" key={key}>
+                  <b>{title}</b><small>{status}</small>
+                  <button className="mdm-switch" type="button" role="switch" aria-label={title + ' 차단'} aria-checked={desired || inherited}
+                    disabled={busy || !device.owner || inherited}
+                    onClick={() => submit(PATH + '/' + device.id, 'PATCH', { [key]: !desired })}><span /></button>
+                </div>;
+              })}
+            </section>)}
+            <section>
+              <div className="mdm-policy-head"><h3>화면 잠금과 업데이트</h3></div>
+              <div className="mdm-policy mdm-policy-select">
+                <label htmlFor="mdm-timeout"><b>화면 잠금 최대 대기 시간</b></label>
+                <small>{telemetry?.applied?.screenTimeout === device.screen_timeout ? '적용됨' : '동기화 대기'}</small>
+                <select id="mdm-timeout" value={device.screen_timeout ?? 0}
+                  disabled={busy || !lockReady}
+                  onChange={event => submit(PATH + '/' + device.id, 'PATCH', { screenTimeout: Number(event.target.value) })}>
+                  {[[0,'Android 기본'],[30,'30초'],[60,'1분'],[120,'2분'],[300,'5분'],[600,'10분']].map(([value,title]) =>
+                    <option key={value} value={value}>{title}</option>)}
+                </select>
+              </div>
+              <div className="mdm-policy">
+                <b>기기 관리 앱 자동 업데이트</b><small>{UPDATE_STATE[telemetry?.updateStatus] || '상태 미수신'}</small>
+                <button className="mdm-switch" type="button" role="switch" aria-label="기기 관리 앱 자동 업데이트" aria-checked={device.auto_update === true}
+                  disabled={busy || !device.owner}
+                  onClick={() => submit(PATH + '/' + device.id, 'PATCH', { autoUpdate: !device.auto_update })}><span /></button>
+              </div>
+            </section>
+          </div>}
+          {!detailed && advanced && <p className="mdm-notice">기기 관리 앱 2.2부터 세부 정책, 잠금화면 연동, 자동 업데이트를 사용할 수 있습니다.</p>}
           <div className="mdm-actions">
             <button type="button" className="button primary" disabled={busy || !lockReady || pendingLock}
               onClick={() => setConfirmation('lock')}>{pendingLock ? '잠금 응답 대기' : '기기 잠금'}</button>

@@ -1,15 +1,25 @@
 type Reply = (body: unknown, status?: number) => Response;
+const detailedPolicies = {
+  usbFilesBlocked: "usb_files_blocked", externalMediaBlocked: "external_media_blocked",
+  bluetoothSharingBlocked: "bluetooth_sharing_blocked", screenCaptureBlocked: "screen_capture_blocked",
+  unknownAppsBlocked: "unknown_apps_blocked", uninstallBlocked: "uninstall_blocked",
+  hotspotBlocked: "hotspot_blocked", vpnLocked: "vpn_locked", newUsersBlocked: "new_users_blocked",
+  factoryResetBlocked: "factory_reset_blocked", volumeLocked: "volume_locked", autoUpdate: "auto_update",
+  screenTimeout: "screen_timeout",
+} as const;
 const policyColumns = {
   disableCamera: "disable_camera",
   wifiLocked: "wifi_locked",
   bluetoothBlocked: "bluetooth_blocked",
   filesRestricted: "files_restricted",
   kioskEnabled: "kiosk_enabled",
+  ...detailedPolicies,
 } as const;
 const extendedPolicies = Object.values(policyColumns).slice(1);
 const deviceFields = [
   "id,label,model,sdk,owner,disable_camera,camera_applied,last_seen,expires_at,paired_at,revoked_at",
   "wifi_locked,bluetooth_blocked,files_restricted,kiosk_enabled,agent_version,telemetry,lock_requested_at,lock_applied_at",
+  ...Object.values(detailedPolicies),
 ].join(",");
 const uuid = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
 const lockLifetime = 30 * 60 * 1000;
@@ -30,6 +40,9 @@ function readTelemetry(input: unknown) {
   const bool = (datum: unknown) => typeof datum === "boolean" ? datum : null;
   const charge = ["charging", "full", "plugged", "battery"];
   const health = ["good", "overheat", "dead", "overvoltage", "failure", "cold"];
+  const updates = ["current", "retry", "approval", "installing"];
+  const applied = (value.applied || {}) as Record<string, unknown>;
+  const short = (datum: unknown) => typeof datum === "string" && /^[\w. -]{1,32}$/.test(datum) ? datum : null;
   return {
     battery: integer(value.battery, 0, 100),
     temperature: integer(value.temperature, -400, 1200),
@@ -46,6 +59,15 @@ function readTelemetry(input: unknown) {
     bluetoothApplied: bool(value.bluetoothApplied),
     filesApplied: bool(value.filesApplied),
     session: bool(value.session),
+    nativeLock: bool(value.nativeLock),
+    versionName: short(value.versionName),
+    androidRelease: short(value.androidRelease),
+    securityPatch: short(value.securityPatch),
+    storageFreeMb: integer(value.storageFreeMb, 0, 10_000_000),
+    updateStatus: typeof value.updateStatus === "string" && updates.includes(value.updateStatus) ? value.updateStatus : null,
+    applied: Object.fromEntries(Object.keys(detailedPolicies).map(key => [
+      key, key === "screenTimeout" ? integer(applied[key], 0, 86400) : bool(applied[key]),
+    ])),
   };
 }
 
@@ -91,7 +113,8 @@ export async function mdmRoute(
       last_seen: now, owner, camera_applied: owner && cameraApplied,
       agent_version: modern ? agentVersion : null, telemetry,
     }).eq("token_hash", tokenHash).is("revoked_at", null)
-      .select("disable_camera,wifi_locked,bluetooth_blocked,files_restricted,kiosk_enabled,lock_request,lock_requested_at,lock_applied_at")
+      .select(["disable_camera,wifi_locked,bluetooth_blocked,files_restricted,kiosk_enabled,lock_request,lock_requested_at,lock_applied_at",
+        ...Object.values(detailedPolicies)].join(","))
       .maybeSingle());
     if (row) {
       const policy = { disableCamera: row.disable_camera };
@@ -103,7 +126,8 @@ export async function mdmRoute(
           .is("revoked_at", null).eq("lock_request", command).is("lock_applied_at", null));
         command = null;
       }
-      return reply({ ...policy, wifiLocked: row.wifi_locked, bluetoothBlocked: row.bluetooth_blocked,
+      const controls = agentVersion >= 3 ? Object.fromEntries(Object.entries(detailedPolicies).map(([key, column]) => [key, row[column]])) : {};
+      return reply({ ...policy, ...controls, wifiLocked: row.wifi_locked, bluetoothBlocked: row.bluetooth_blocked,
         filesRestricted: row.files_restricted, kioskEnabled: row.kiosk_enabled, lockCommand: command });
     }
     const revoked = await read(table().select("revoked_at").eq("token_hash", tokenHash).maybeSingle());
@@ -140,12 +164,14 @@ export async function mdmRoute(
   const match = new RegExp("^admin/mdm/(" + uuid + ")$").exec(path);
   if (match && method === "PATCH") {
     const entries = Object.entries(input);
-    if (!entries.length || entries.some(([key, value]) => !Object.hasOwn(policyColumns, key) || typeof value !== "boolean")) {
+    if (!entries.length || entries.some(([key, value]) => !Object.hasOwn(policyColumns, key)
+        || (key === "screenTimeout" ? ![0, 30, 60, 120, 300, 600].includes(value as number) : typeof value !== "boolean"))) {
       return error("정책 설정을 확인해 주세요.", 400);
     }
     const change = Object.fromEntries(entries.map(([key, value]) => [policyColumns[key as keyof typeof policyColumns], value]));
     const query = table().update(change).eq("id", match[1]).eq("owner", true).is("revoked_at", null).not("paired_at", "is", null);
-    if (extendedPolicies.some(column => Object.hasOwn(change, column))) query.gte("agent_version", 2);
+    if (entries.some(([key]) => Object.hasOwn(detailedPolicies, key))) query.gte("agent_version", 3);
+    else if (extendedPolicies.some(column => Object.hasOwn(change, column))) query.gte("agent_version", 2);
     const device = await read(query.select(deviceFields).maybeSingle());
     return device ? reply({ device }) : error("등록된 기기를 찾지 못했습니다.", 404);
   }
