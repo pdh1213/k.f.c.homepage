@@ -31,6 +31,24 @@ function Battery({ telemetry }) {
     : <span className="mdm-muted">—</span>;
 }
 
+function SetupChecklist({ device }) {
+  const telemetry = device.telemetry;
+  const items = [
+    ['홈페이지 등록 코드 입력', device.paired_at],
+    ['Android 기기 소유자 연결', device.owner],
+    ['Android 화면 잠금 설정', telemetry?.secureScreen],
+    ['원격 잠금 권한 승인', telemetry?.lockPermission],
+    ['운영자 암호 만들기', telemetry?.kioskReady],
+  ];
+  if (items.every(([, done]) => Boolean(done))) return null;
+  return <div className="mdm-setup">
+    <h3>동아리 기기 초기 설정</h3>
+    <ol>{items.map(([label, done]) => <li key={label}>
+      <Badge state={done ? '온라인' : '대기'}>{done ? '완료' : '대기'}</Badge><span>{label}</span>
+    </li>)}</ol>
+  </div>;
+}
+
 export default function DeviceAdmin({ data, refresh, notify }) {
   const [label, setLabel] = useState('');
   const [newKiosk, setNewKiosk] = useState(true);
@@ -63,6 +81,7 @@ export default function DeviceAdmin({ data, refresh, notify }) {
   ) ? pairing : null;
   const pendingLock = Boolean(device?.lock_requested_at && !device.lock_applied_at
     && now - Date.parse(device.lock_requested_at) < 30 * 60_000);
+  const lockReady = device?.owner && advanced && telemetry?.secureScreen && telemetry?.lockPermission;
 
   async function submit(path, method, body, done) {
     setBusy(true);
@@ -176,6 +195,7 @@ export default function DeviceAdmin({ data, refresh, notify }) {
               <small>{device.owner ? '완전 관리 기기' : '기기 소유자 설정 대기'}</small></div>
           </dl>
           {!advanced && <p className="mdm-notice">이 기기는 새 기기 관리 앱 설치 뒤 배터리 정보와 확장 정책을 지원합니다.</p>}
+          {advanced && <SetupChecklist device={device} />}
           <div className="mdm-policy-head"><h3>기기 정책</h3><small>기기가 동기화할 때 적용</small></div>
           <div className="mdm-policies">
             {POLICIES.map(([key, column, reported, title, description]) => {
@@ -194,13 +214,17 @@ export default function DeviceAdmin({ data, refresh, notify }) {
             })}
           </div>
           <div className="mdm-actions">
-            <button type="button" className="button primary" disabled={busy || !device.owner || !advanced || !telemetry?.secureScreen || pendingLock}
+            <button type="button" className="button primary" disabled={busy || !lockReady || pendingLock}
               onClick={() => setConfirmation('lock')}>{pendingLock ? '잠금 응답 대기' : '기기 잠금'}</button>
             <small>{device.lock_applied_at ? '최근 잠금 ' + fmtDate(device.lock_applied_at)
               : device.lock_requested_at && !pendingLock ? '이전 잠금 요청 만료'
-                : !telemetry?.secureScreen ? '기기에서 Android 화면 잠금 암호를 먼저 설정하세요.' : ''}</small>
+                : !telemetry?.secureScreen ? '기기에서 Android 화면 잠금 암호를 먼저 설정하세요.'
+                  : !telemetry?.lockPermission ? '기기 앱에서 원격 잠금 권한을 승인하세요.' : ''}</small>
           </div>
-        </> : <p className="mdm-empty">등록 코드는 {fmtDate(device.expires_at)}까지 사용할 수 있습니다.</p>}
+        </> : <>
+          <p className="mdm-empty">등록 코드는 {fmtDate(device.expires_at)}까지 사용할 수 있습니다.</p>
+          <SetupChecklist device={device} />
+        </>}
         <footer className="mdm-detail-footer">
           {confirmation ? <div className="mdm-confirm">
             <p>{confirmation === 'lock' ? '잠금 명령을 보내면 이 폰은 Android 화면 잠금 암호로 다시 열어야 합니다.' : '기기의 관리 연결을 해제할까요?'}</p>

@@ -38,6 +38,7 @@ function readTelemetry(input: unknown) {
     wifiOn: bool(value.wifiOn),
     bluetoothOn: bool(value.bluetoothOn),
     secureScreen: bool(value.secureScreen),
+    lockPermission: bool(value.lockPermission),
     kioskReady: bool(value.kioskReady),
     kioskApplied: bool(value.kioskApplied),
     maintenance: bool(value.maintenance),
@@ -132,8 +133,9 @@ export async function mdmRoute(
   if (lock && method === "POST") {
     const device = await read(table().update({ lock_request: crypto.randomUUID(), lock_requested_at: now, lock_applied_at: null })
       .eq("id", lock[1]).eq("owner", true).gte("agent_version", 2).eq("telemetry->>secureScreen", "true")
+      .eq("telemetry->>lockPermission", "true")
       .is("revoked_at", null).not("paired_at", "is", null).select(deviceFields).maybeSingle());
-    return device ? reply({ device }) : error("기기 소유자 설정과 Android 화면 잠금 암호가 필요합니다.", 409);
+    return device ? reply({ device }) : error("기기의 화면 잠금 암호와 원격 잠금 권한을 확인해 주세요.", 409);
   }
   const match = new RegExp("^admin/mdm/(" + uuid + ")$").exec(path);
   if (match && method === "PATCH") {

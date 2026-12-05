@@ -87,6 +87,10 @@
 .mdm-battery-track span { display: block; height: 100%; border-radius: 1px; background: #238e73; }
 .mdm-battery[data-low="true"] .mdm-battery-track span { background: #ce6321; }
 .mdm-empty, .mdm-notice, .mdm-error { margin: 12px 16px; color: var(--mdm-muted); font-size: .82rem; }
+.mdm-setup { margin: 12px 16px; padding: 12px; border: 1px solid var(--mdm-border); border-radius: 10px; background: var(--mdm-surface); }
+.mdm-setup h3 { margin: 0 0 8px; font-size: .86rem; }
+.mdm-setup ol { margin: 0; padding: 0; display: grid; gap: 6px; list-style: none; }
+.mdm-setup li { display: flex; align-items: center; gap: 8px; font-size: .78rem; }
 .mdm-error { margin: 0; padding: 10px 14px; border: 1px solid #b66c6b; border-radius: 9px; color: #963733; }
 html.dark .mdm-error { color: #ffb4a9; }
 .mdm-telemetry { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; padding: 0; margin: 0; background: var(--mdm-border); border-bottom: 1px solid var(--mdm-border); }

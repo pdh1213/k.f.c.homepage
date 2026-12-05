@@ -13,7 +13,7 @@ test('device management enforces administrator access and only consumes a pairin
     update(values) { this.values = values; return this; }
     insert(values) { rows.push({ id: '7b28ca24-1686-4f1b-bca3-aa786f858884', ...values }); return this; }
     eq(key, value) {
-      this.filters.push(row => key === 'telemetry->>secureScreen' ? String(row.telemetry?.secureScreen) === value : row[key] === value);
+      this.filters.push(row => key.startsWith('telemetry->>') ? String(row.telemetry?.[key.slice(12)]) === value : row[key] === value);
       return this;
     }
     is(key) { this.filters.push(row => row[key] == null); return this; }
@@ -51,7 +51,7 @@ test('device management enforces administrator access and only consumes a pairin
   assert.deepEqual(await (await send('mdm/sync', 'POST', sync)).json(), { disableCamera: true });
   assert.equal((await send(path + '/lock', 'POST', {}, admin)).status, 409);
   const modern = { ...sync, agentVersion: 2, telemetry: {
-    battery: 73, charge: 'charging', secureScreen: true, session: true, userPin: 'TEST VALUE',
+    battery: 73, charge: 'charging', secureScreen: true, lockPermission: true, session: true, userPin: 'TEST VALUE',
   } };
   assert.equal((await send('mdm/sync', 'POST', modern)).status, 200);
   assert.equal(rows[0].telemetry.battery, 73);
