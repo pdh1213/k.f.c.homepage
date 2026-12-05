@@ -4,6 +4,9 @@ import './release-notes.css';
 
 const version=packageInfo.version;
 const notes={
+  '3.2.3':[
+    '관리자 설정에 동아리 폰 등록과 기기 관리 메뉴를 추가했습니다.'
+  ],
   '3.2.2':[
     '모바일 쇼룸에서 소개 문구 바로 아래에 작품이 있는 폴더를 먼저 보여줍니다.',
     '폴더 표지에서 작품 사진과 개수를 확인할 수 있습니다.',

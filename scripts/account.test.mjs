@@ -42,7 +42,7 @@ test('계정 설정은 본인 프로필만 갱신하고 로그인 정보 변경 
     }
   });
   const source=await readFile(new URL('../supabase/functions/kfc-api/index.ts',import.meta.url),'utf8');
-  const {code}=await transformWithEsbuild(source.replace(/^import[^\n]+\n/,''),'index.ts',{loader:'ts'});
+  const {code}=await transformWithEsbuild(source.replace(/^import[^\n]+\n/gm,''),'index.ts',{loader:'ts'});
   vm.runInNewContext(code,{Deno:{env:{get:()=>undefined},serve:handler=>{receive=handler}},createClient,Response,URL,TextEncoder,atob,console});
   const request=async(path,method='GET',body,token='one')=>{
     const response=await receive(new Request('https://local.test/api/'+path,{

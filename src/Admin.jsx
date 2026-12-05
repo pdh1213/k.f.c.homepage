@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {api,fmtDate,localInput,supabase} from './api.js';
 import NoticePopupAdmin from './NoticePopupAdmin.jsx';
+import DeviceAdmin from './DeviceAdmin.jsx';
 import LiquidNavbar,{NimbusIcons} from '../components/ui/liquid-glass-navbar.tsx';
 import CalendarDatePicker from '../components/ui/calendar-date-picker.tsx';
 import ChatbotAdmin from './ChatbotAdmin.jsx';
@@ -14,7 +15,7 @@ import {AccountAvatar} from './AccountPanel.jsx';
 
 const tabs=[
   ['overview','개요'],['applications','승인'],['members','회원 관리'],['announcements','공지사항'],
-  ['events','전체 일정'],['polls','설문 관리'],['groups','그룹 관리'],['monitor','활동 열람'],['showroom','쇼룸 관리'],['chatbot','챗봇 관리'],['settings','설정'],['account','My account']
+  ['events','전체 일정'],['polls','설문 관리'],['groups','그룹 관리'],['monitor','활동 열람'],['showroom','쇼룸 관리'],['chatbot','챗봇 관리'],['settings','설정'],['devices','기기 관리'],['account','My account']
 ];
 const stateLabel={pending:'승인 대기',approved:'승인 완료',rejected:'반려'};
 const adminAreas=[
@@ -22,7 +23,7 @@ const adminAreas=[
   {label:'회원',icon:NimbusIcons.user,tabs:['applications','members']},
   {label:'동아리 운영',icon:NimbusIcons.drop,tabs:['announcements','events','polls','groups','monitor']},
   {label:'쇼룸',icon:NimbusIcons.globe,tabs:['showroom','chatbot']},
-  {label:'설정',icon:NimbusIcons.plane,tabs:['settings']},
+  {label:'설정',icon:NimbusIcons.plane,tabs:['settings','devices']},
   {label:'My account',icon:NimbusIcons.user,tabs:['account']}
 ];
 export function AccessDenied({go}){return <div className="center-page"><section className="surface access-card"><div className="brand-image large"><img src="/kfc-logo.png" alt="K.F.C. 동아리 로고"/></div><h1>접근 권한이 없습니다</h1><p className="muted">관리자만 이 화면을 이용할 수 있습니다.</p><button className="button primary" onClick={()=>go('/dashboard')}>회원 홈으로</button></section></div>;}
@@ -49,10 +50,10 @@ class AdminPanelBoundary extends React.Component{
 }
 
 export function AdminShell({user,onAccountUpdate,logout,notify,toast,blocked}){
-  const [tab,setTab]=useState('overview'),[data,setData]=useState(null),[loading,setLoading]=useState(false),[query,setQuery]=useState('');
+  const [tab,setTab]=useState(()=>new URLSearchParams(window.location.search).get('section')==='devices'?'devices':'overview'),[data,setData]=useState(null),[loading,setLoading]=useState(false),[query,setQuery]=useState('');
   const [loadError,setLoadError]=useState('');
   const currentRequest=useRef(0);
-  const currentTab=useRef('overview');
+  const currentTab=useRef(tab);
   const activeArea=adminAreas.findIndex(area=>area.tabs.includes(tab));
   const areaTabs=adminAreas[activeArea].tabs;
   const load=async(which=tab,q=query)=>{
@@ -72,7 +73,8 @@ export function AdminShell({user,onAccountUpdate,logout,notify,toast,blocked}){
       monitor:'/api/admin/monitor',
       showroom:'/api/admin/competitions',
       chatbot:'/api/admin/chatbot',
-      settings:'/api/admin/settings'
+      settings:'/api/admin/settings',
+      devices:'/api/admin/mdm'
     }[which];
     try{
       const result=await api(url);
@@ -114,6 +116,7 @@ export function AdminShell({user,onAccountUpdate,logout,notify,toast,blocked}){
         tab==='polls'?<PollAdmin data={data} refresh={()=>load('polls','')} notify={notify}/>:
         tab==='groups'?<GroupAdmin data={data} refresh={()=>load('groups','')} notify={notify}/>:
         tab==='monitor'?<ChatMonitor data={data} refresh={()=>load('monitor','')} notify={notify}/>:
+        tab==='devices'?<DeviceAdmin data={data} refresh={()=>load('devices','')} notify={notify}/>:
         tab==='showroom'?<CompetitionAdmin data={data} notify={notify} refresh={()=>load('showroom','')}/>:tab==='chatbot'?<ChatbotAdmin data={data} notify={notify} refresh={()=>load('chatbot','')} user={user}/>:<SettingsAdmin data={data} notify={notify} openAccount={()=>select('account')} refresh={()=>load('settings','')}/>}
         </AdminPanelBoundary>
       </div>
