@@ -4,6 +4,10 @@ import './release-notes.css';
 
 const version=packageInfo.version;
 const notes={
+  '3.3.0':[
+    '기기 운영 센터에서 배터리·충전 상태와 장치 연결 상태를 한눈에 확인할 수 있습니다.',
+    '새 Android 앱에 키오스크, 원격 잠금, 사용자별 임시 암호와 파일 반출 정책을 추가했습니다.'
+  ],
   '3.2.3':[
     '관리자 설정에 동아리 폰 등록과 기기 관리 메뉴를 추가했습니다.'
   ],
